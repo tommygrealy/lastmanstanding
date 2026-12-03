@@ -33,6 +33,7 @@ from flask_login import (
 
 import dal
 import email_notifier
+import post_round
 
 FOOTAPI_LIVE_MATCHES_URL = "https://footapi7.p.rapidapi.com/api/matches/live"
 FOOTAPI_HOST = "footapi7.p.rapidapi.com"
@@ -931,6 +932,19 @@ def create_app() -> Flask:
             return jsonify({"status": 0, "reason": "No eligible users need an auto-pick"})
         return jsonify({"status": 1, "reason": f"{len(completed)} auto-picks made",
                         "completed": completed})
+
+    @app.route("/api/run-post-round-check", methods=["POST"])
+    @login_required
+    def api_run_post_round_check():
+        """Admin only: fetch results, evaluate predictions and award dynamite."""
+        if current_user.priv_level < 3:
+            return jsonify({"status": 0, "reason": "Admin access only"}), 403
+        round_number = request.form.get("round", type=int)
+        try:
+            report = post_round.run_post_round_check(round_number)
+        except post_round.PostRoundError as exc:
+            return jsonify({"status": 0, "reason": str(exc)})
+        return jsonify({"status": 1, "report": report})
 
     @app.route("/api/dynamite-options")
     @login_required

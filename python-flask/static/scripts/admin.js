@@ -405,6 +405,56 @@
         });
     }
 
+    function renderPostRoundReport(report) {
+        const container = document.getElementById('postRoundReport');
+        clearElement(container);
+        function addSection(title, lines) {
+            const h = document.createElement('h3');
+            h.textContent = title + ' (' + lines.length + ')';
+            container.appendChild(h);
+            const ul = document.createElement('ul');
+            lines.forEach(function (line) {
+                const li = document.createElement('li');
+                li.textContent = line;
+                ul.appendChild(li);
+            });
+            container.appendChild(ul);
+        }
+        addSection('Fixtures updated (round ' + report.round + ')', report.fixtures_updated.map(function (f) {
+            return f.home + ' ' + f.score + ' ' + f.away;
+        }));
+        addSection('Predictions decided', report.predictions.map(function (p) {
+            return p.username + ' (' + p.team + '): ' + p.outcome;
+        }));
+        addSection('Dynamite awarded', report.dynamite.map(function (d) {
+            return d.username + ' (fixture ' + d.fixtureId + ')';
+        }));
+        if (report.fixtures_pending.length) {
+            addSection('No result yet', report.fixtures_pending);
+        }
+        if (report.unmapped.length) {
+            addSection('Skipped - team name not mapped', report.unmapped);
+        }
+    }
+
+    function runPostRoundCheck() {
+        if (!window.confirm('Fetch results, update fixtures, check predictions and award dynamite?')) {
+            return;
+        }
+        setStatus('postRoundStatus', 'Running post-round check...', '');
+        return postForm('/api/run-post-round-check', {}).then(function (data) {
+            if (data.status === 1) {
+                setStatus('postRoundStatus', 'Post-round check completed.', 'success');
+                renderPostRoundReport(data.report);
+                loadPendingResults();
+            } else {
+                setStatus('postRoundStatus', data.reason || 'Post-round check failed.', 'error');
+            }
+        }).catch(function () {
+            setStatus('postRoundStatus', 'Post-round check failed.', 'error');
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         loadPendingResults();
         loadUsers(true);
@@ -425,5 +475,6 @@
         document.getElementById('gameweekForm').addEventListener('submit', saveGameweek);
         document.getElementById('sendReminderButton').addEventListener('click', sendReminder);
         document.getElementById('btnExecuteAutoPick').addEventListener('click', runAutoPicks);
+        document.getElementById('btnPostRoundCheck').addEventListener('click', runPostRoundCheck);
     });
 }());
