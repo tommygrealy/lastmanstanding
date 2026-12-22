@@ -146,7 +146,7 @@
             leagueInput.value = user.league_id ?? '';
 
             fields.appendChild(buildField('PrivLevel', privLevelInput));
-            fields.appendChild(buildField('CompStatus', buildSelect('CompStatus', user.CompStatus, ['Playing', 'Eliminated'])));
+            fields.appendChild(buildField('CompStatus', buildSelect('CompStatus', user.CompStatus, ['Playing', 'Not Playing', 'Eliminated'])));
             fields.appendChild(buildField('PaymentStatus', buildSelect('PaymentStatus', user.PaymentStatus, ['Paid', 'Pending'])));
             fields.appendChild(buildField('league_id', leagueInput));
             form.appendChild(fields);
@@ -455,6 +455,30 @@
         });
     }
 
+    function resetCompetition() {
+        const confirmation = window.prompt(
+            'WARNING: this will set ALL players to 3 lives and payment status Pending. ' +
+            'This cannot be undone.\n\nType YES (case sensitive) to continue:'
+        );
+        if (confirmation !== 'YES') {
+            setStatus('competitionResetStatus', 'Competition reset cancelled. Nothing was changed.');
+            return;
+        }
+
+        setStatus('competitionResetStatus', 'Resetting competition...');
+        return postForm('/api/reset-competition', { confirmation: confirmation }).then(function (data) {
+            if (data.status !== 1) {
+                setStatus('competitionResetStatus', data.reason || 'Competition reset failed.', 'error');
+                return;
+            }
+            setStatus('competitionResetStatus', data.reason, 'success');
+            loadUsers(false);
+            loadUsersNotSubmitted();
+        }).catch(function () {
+            setStatus('competitionResetStatus', 'Competition reset failed.', 'error');
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         loadPendingResults();
         loadUsers(true);
@@ -476,5 +500,6 @@
         document.getElementById('sendReminderButton').addEventListener('click', sendReminder);
         document.getElementById('btnExecuteAutoPick').addEventListener('click', runAutoPicks);
         document.getElementById('btnPostRoundCheck').addEventListener('click', runPostRoundCheck);
+        document.getElementById('btnCompetitionReset').addEventListener('click', resetCompetition);
     });
 }());

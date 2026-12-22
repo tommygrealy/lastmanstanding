@@ -228,6 +228,14 @@ def update_comp_status(username: str, status: str) -> bool:
         return True
 
 
+def reset_competition() -> None:
+    """Reset every user to 3 lives and a Pending payment status."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE users SET lives = 3, PaymentStatus = 'Pending'")
+        conn.commit()
+
+
 def get_admin_users(league_id: int | None = None,
                     comp_status: str | None = None,
                     payment_status: str | None = None) -> list[dict]:
