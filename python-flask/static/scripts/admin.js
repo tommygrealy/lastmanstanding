@@ -457,7 +457,8 @@
 
     function resetCompetition() {
         const confirmation = window.prompt(
-            'WARNING: this will set ALL players to 3 lives and payment status Pending. ' +
+            'WARNING: this will archive ALL predictions, including any for the current game week, ' +
+            'and set ALL players to 3 lives and payment status Pending. ' +
             'This cannot be undone.\n\nType YES (case sensitive) to continue:'
         );
         if (confirmation !== 'YES') {

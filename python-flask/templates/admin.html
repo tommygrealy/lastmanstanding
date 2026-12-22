@@ -1,7 +1,7 @@
 {% extends "base_modern.html" %}
 {% block title %} - Admin{% endblock %}
 {% block head_extra %}
-<script src="{{ url_for('static', filename='scripts/admin.js') }}?v=2" defer></script>
+<script src="{{ url_for('static', filename='scripts/admin.js') }}?v=3" defer></script>
 {% endblock %}
 {% block body %}
 {% include "includes/header_modern.html" %}
@@ -92,7 +92,7 @@
 
     <section class="panel">
         <h2>Section 4 - Competition Reset</h2>
-        <p>Sets every player to 3 lives and payment status Pending. This cannot be undone.</p>
+        <p>Archives all predictions, so every team is available again, and sets every player to 3 lives and payment status Pending. This cannot be undone.</p>
         <div class="admin-actions">
             <button type="button" id="btnCompetitionReset" class="lms-btn">Competition Reset</button>
         </div>
