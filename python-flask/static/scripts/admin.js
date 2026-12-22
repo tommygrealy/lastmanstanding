@@ -146,7 +146,7 @@
             leagueInput.value = user.league_id ?? '';
 
             fields.appendChild(buildField('PrivLevel', privLevelInput));
-            fields.appendChild(buildField('CompStatus', buildSelect('CompStatus', user.CompStatus, ['Playing', 'Eliminated'])));
+            fields.appendChild(buildField('CompStatus', buildSelect('CompStatus', user.CompStatus, ['Playing', 'Not Playing', 'Eliminated'])));
             fields.appendChild(buildField('PaymentStatus', buildSelect('PaymentStatus', user.PaymentStatus, ['Paid', 'Pending'])));
             fields.appendChild(buildField('league_id', leagueInput));
             form.appendChild(fields);
