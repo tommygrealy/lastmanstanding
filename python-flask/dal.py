@@ -228,12 +228,37 @@ def update_comp_status(username: str, status: str) -> bool:
         return True
 
 
-def reset_competition() -> None:
-    """Reset every user to 3 lives and a Pending payment status."""
+def reset_competition() -> int:
+    """
+    Move all predictions to predictions_archive, then reset every user to
+    3 lives and a Pending payment status. Returns the number archived.
+
+    Runs as one transaction: closing the connection without a commit rolls
+    everything back. predictions_archive must be InnoDB for that to hold
+    (see database/migrations/001_predictions_archive.sql).
+    """
+    columns = ("DateTimeEntered, EntryType, PredictionID, GameWeek, FixtureID, UserName, "
+               "TeamName, PredictedResult, PredictionStatus, PredictionCorrect")
+    # ArchivedAt has whole-second precision and is matched on below
+    archived_at = datetime.now().replace(microsecond=0)
     with get_connection() as conn:
         with conn.cursor() as cur:
+            cur.execute(
+                f"""INSERT INTO predictions_archive ({columns}, ArchivedAt)
+                    SELECT {columns}, %s FROM predictions""",
+                (archived_at,),
+            )
+            archived = cur.rowcount
+            # Only delete rows that are now in the archive
+            cur.execute(
+                """DELETE FROM predictions WHERE PredictionID IN (
+                       SELECT PredictionID FROM predictions_archive WHERE ArchivedAt = %s
+                   )""",
+                (archived_at,),
+            )
             cur.execute("UPDATE users SET lives = 3, PaymentStatus = 'Pending'")
         conn.commit()
+    return archived
 
 
 def get_admin_users(league_id: int | None = None,

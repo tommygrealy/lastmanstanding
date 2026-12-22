@@ -311,8 +311,10 @@ CREATE TABLE `predictions_archive` (
   `TeamName` varchar(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,
   `PredictedResult` int NOT NULL,
   `PredictionStatus` varchar(8) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL,
-  `PredictionCorrect` bit(1) DEFAULT NULL COMMENT '1=correct, 0=incorrect'
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `PredictionCorrect` tinyint(1) DEFAULT NULL COMMENT '1=correct, 0=incorrect, 2=Exception',
+  `ArchivedAt` datetime DEFAULT NULL COMMENT 'When the competition reset archived this row',
+  KEY `ArchivedAt` (`ArchivedAt`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --

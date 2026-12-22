@@ -949,14 +949,14 @@ def create_app() -> Flask:
     @app.route("/api/reset-competition", methods=["POST"])
     @login_required
     def api_reset_competition():
-        """Admin only: reset all players' lives and payment status."""
+        """Admin only: archive predictions, reset all lives and payment statuses."""
         if current_user.priv_level < 3:
             return jsonify({"status": 0, "reason": "Admin access only"}), 403
         if request.form.get("confirmation") != "YES":
             return jsonify({"status": 0, "reason": "Type YES to confirm the reset"}), 400
-        dal.reset_competition()
-        return jsonify({"status": 1, "reason": "Competition reset: all players have 3 lives "
-                                               "and payment status Pending."})
+        archived = dal.reset_competition()
+        return jsonify({"status": 1, "reason": f"Competition reset: {archived} predictions archived. "
+                                               "All players have 3 lives and payment status Pending."})
 
     @app.route("/api/dynamite-options")
     @login_required
