@@ -40,6 +40,10 @@ class Cursor:
         return [dict(row) for row in self.cursor.fetchall()]
 
     @property
+    def rowcount(self):
+        return self.cursor.rowcount
+
+    @property
     def lastrowid(self):
         return self.cursor.lastrowid
 
@@ -59,6 +63,9 @@ class Connection:
 
     def commit(self):
         self.connection.commit()
+
+    def rollback(self):
+        self.connection.rollback()
 
 
 class AutoPickTests(unittest.TestCase):

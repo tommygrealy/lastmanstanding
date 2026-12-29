@@ -228,12 +228,37 @@ def update_comp_status(username: str, status: str) -> bool:
         return True
 
 
-def reset_competition() -> None:
-    """Reset every user to 3 lives and a Pending payment status."""
+def reset_competition() -> int:
+    """
+    Move all predictions to predictions_archive, then reset every user to
+    3 lives and a Pending payment status. Returns the number archived.
+
+    Runs as one transaction: closing the connection without a commit rolls
+    everything back. predictions_archive must be InnoDB for that to hold
+    (see database/migrations/001_predictions_archive.sql).
+    """
+    columns = ("DateTimeEntered, EntryType, PredictionID, GameWeek, FixtureID, UserName, "
+               "TeamName, PredictedResult, PredictionStatus, PredictionCorrect")
+    # ArchivedAt has whole-second precision and is matched on below
+    archived_at = datetime.now().replace(microsecond=0)
     with get_connection() as conn:
         with conn.cursor() as cur:
+            cur.execute(
+                f"""INSERT INTO predictions_archive ({columns}, ArchivedAt)
+                    SELECT {columns}, %s FROM predictions""",
+                (archived_at,),
+            )
+            archived = cur.rowcount
+            # Only delete rows that are now in the archive
+            cur.execute(
+                """DELETE FROM predictions WHERE PredictionID IN (
+                       SELECT PredictionID FROM predictions_archive WHERE ArchivedAt = %s
+                   )""",
+                (archived_at,),
+            )
             cur.execute("UPDATE users SET lives = 3, PaymentStatus = 'Pending'")
         conn.commit()
+    return archived
 
 
 def get_admin_users(league_id: int | None = None,
@@ -762,15 +787,24 @@ def select_random_fixture_for_user(username: str, active_gameweek: dict) -> dict
 # ---------------------------------------------------------------------------
 
 def get_dynamite_for_user(user_id: int) -> list[dict]:
+    """
+    Return the user's unused, unexpired dynamite.
+
+    updated_at is the latest change to the whole table, not to the row: the
+    client sends it back when dropping, to detect standings that have gone stale.
+    """
     sql = """
         SELECT dynamite_id, granted_to_user_fk, target_user_fk,
-               won_in_fixture_id, status, updated_at
+               won_in_fixture_id, status,
+               (SELECT MAX(updated_at) FROM dynamite) AS updated_at
         FROM dynamite
         WHERE granted_to_user_fk = %s AND status = 1
+          AND (expiry IS NULL OR expiry > %s)
+        ORDER BY expiry, dynamite_id
     """
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute(sql, (user_id,))
+            cur.execute(sql, (user_id, datetime.now()))
             return cur.fetchall()
 
 
@@ -784,31 +818,46 @@ def get_dynamite_last_updated() -> str | None:
             return str(row["updated_at"]) if row else None
 
 
-def drop_dynamite_on_user(dynamite_id: int, target_username: str) -> int | None:
+def drop_dynamite_on_user(dynamite_id: int, owner_id: int, target_username: str) -> dict:
     """
-    Decrement lives for target_username, mark dynamite as used.
-    Returns new lives count, or None on failure.
+    Use up owner_id's dynamite and take a life from target_username, eliminating
+    them if it was their last. Both happen in one transaction, or neither does.
+    Returns {"ok": True, "lives": n} or {"ok": False, "error": reason}.
     """
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute(
-                "UPDATE users SET lives = lives - 1 WHERE username = %s",
-                (target_username,),
-            )
-            if cur.rowcount == 0:
-                return None
-            cur.execute("SELECT lives FROM users WHERE username = %s", (target_username,))
-            lives = cur.fetchone()["lives"]
-
+            # Checking and claiming in one UPDATE stops simultaneous requests
+            # from using the same dynamite twice.
             cur.execute(
                 """UPDATE dynamite
                    SET target_user_fk = (SELECT id FROM users WHERE username = %s),
                        status = 0
-                   WHERE dynamite_id = %s""",
-                (target_username, dynamite_id),
+                   WHERE dynamite_id = %s AND granted_to_user_fk = %s AND status = 1
+                     AND (expiry IS NULL OR expiry > %s)""",
+                (target_username, dynamite_id, owner_id, datetime.now()),
             )
+            if cur.rowcount == 0:
+                conn.rollback()
+                return {"ok": False, "error": "dynamite unavailable"}
+
+            cur.execute(
+                """UPDATE users SET lives = lives - 1
+                   WHERE username = %s AND lives > 0 AND CompStatus = 'Playing'""",
+                (target_username,),
+            )
+            if cur.rowcount == 0:
+                conn.rollback()
+                return {"ok": False, "error": "target unavailable"}
+
+            cur.execute("SELECT lives FROM users WHERE username = %s", (target_username,))
+            lives = cur.fetchone()["lives"]
+            if lives == 0:
+                cur.execute(
+                    "UPDATE users SET CompStatus = 'Eliminated' WHERE username = %s",
+                    (target_username,),
+                )
         conn.commit()
-    return lives
+    return {"ok": True, "lives": lives}
 
 
 def get_dynamite_drop_history(league_id: int) -> list[dict]:

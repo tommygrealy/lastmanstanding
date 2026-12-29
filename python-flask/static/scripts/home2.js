@@ -252,6 +252,8 @@
             if (data.reason === 'stale data') {
                 msg = 'Cannot drop now as another user has recently dropped dynamite; continue to refresh page.';
                 onConfirm = function () { location.reload(); };
+            } else if (data.status === 0) {
+                msg = data.message || 'Dynamite could not be dropped.';
             } else if (data.reason && data.reason.lives_remaining < 1) {
                 msg = `${data.reason.player_hit} is out.. good job!`;
             } else if (data.reason && typeof data.reason === 'object') {

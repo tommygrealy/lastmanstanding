@@ -949,14 +949,14 @@ def create_app() -> Flask:
     @app.route("/api/reset-competition", methods=["POST"])
     @login_required
     def api_reset_competition():
-        """Admin only: reset all players' lives and payment status."""
+        """Admin only: archive predictions, reset all lives and payment statuses."""
         if current_user.priv_level < 3:
             return jsonify({"status": 0, "reason": "Admin access only"}), 403
         if request.form.get("confirmation") != "YES":
             return jsonify({"status": 0, "reason": "Type YES to confirm the reset"}), 400
-        dal.reset_competition()
-        return jsonify({"status": 1, "reason": "Competition reset: all players have 3 lives "
-                                               "and payment status Pending."})
+        archived = dal.reset_competition()
+        return jsonify({"status": 1, "reason": f"Competition reset: {archived} predictions archived. "
+                                               "All players have 3 lives and payment status Pending."})
 
     @app.route("/api/dynamite-options")
     @login_required
@@ -976,7 +976,7 @@ def create_app() -> Flask:
         """Replaces: restServices/submitDynamiteDrop.php"""
         user_last_update = request.form.get("user_last_update", "")
         drop_on_user = request.form.get("drop_on_user", "")
-        dynamite_id = int(request.form.get("dynamite_id", 0))
+        dynamite_id = request.form.get("dynamite_id", 0, type=int)
 
         if not drop_on_user or not dynamite_id:
             return jsonify({"status": 0, "message": "Invalid request"})
@@ -985,18 +985,20 @@ def create_app() -> Flask:
         if db_last_update and str(db_last_update) != user_last_update:
             return jsonify({"status": 1, "reason": "stale data"})
 
-        new_lives = dal.drop_dynamite_on_user(dynamite_id, drop_on_user)
-        if new_lives is None:
-            return jsonify({"status": 0, "message": "Drop failed"})
-
-        if new_lives == 0:
-            dal.update_comp_status(drop_on_user, "Eliminated")
+        result = dal.drop_dynamite_on_user(dynamite_id, current_user.id, drop_on_user)
+        if not result["ok"]:
+            messages = {
+                "dynamite unavailable": "This dynamite has expired or has already been used.",
+                "target unavailable": "That player is no longer in the competition.",
+            }
+            return jsonify({"status": 0, "reason": result["error"],
+                            "message": messages[result["error"]]})
 
         return jsonify({
             "status": 1,
             "reason": {
                 "player_hit": drop_on_user,
-                "lives_remaining": new_lives,
+                "lives_remaining": result["lives"],
             },
         })
 
