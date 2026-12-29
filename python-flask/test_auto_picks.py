@@ -64,6 +64,9 @@ class Connection:
     def commit(self):
         self.connection.commit()
 
+    def rollback(self):
+        self.connection.rollback()
+
 
 class AutoPickTests(unittest.TestCase):
     def setUp(self):

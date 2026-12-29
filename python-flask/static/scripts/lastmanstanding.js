@@ -223,6 +223,9 @@ function dropDynamite() {
             $("#submitDynamiteCancel").remove();
             $("#submitDynamiteNow").text("Continue");
             $("#submitDynamiteNow").click(function () { location.reload(); });
+        } else if (data['status'] === 0) {
+            post_throw_msg = data['message'] || "Dynamite could not be dropped.";
+            $("#submitDynamiteNow").click(function () { location.reload(); });
         } else if (data['reason']['lives_remaining'] < 1) {
             post_throw_msg = data['reason']['player_hit'] + " is out.. good job!";
             $("#dynamite").fadeOut();
